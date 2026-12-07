@@ -25,18 +25,46 @@ expo-env.d.ts
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+*.log
+logs/
 
 # macOS
 .DS_Store
 *.pem
 
 # local env files
+.env
+.env.*
+!.env.example
 .env*.local
+
+# credentials, database exports, and local AI data
+*credential*
+*credentials*
+*.pem
+*.key
+*.p12
+*.p8
+*.jks
+*.mobileprovision
+*.dump
+*.bson
+*.archive
+dump/
+backups/
+.ollama/
+ollama-models/
+
+# test and tool caches
+coverage/
+.nyc_output/
+.cache/
+tmp/
+temp/
+.release-check-*/
 
 # typescript
 *.tsbuildinfo
-
-example
 
 # generated native folders
 /ios

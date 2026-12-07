@@ -1,56 +1,194 @@
-# Welcome to your Expo app 👋
+# HealthMate AI
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Ứng dụng theo dõi sức khỏe gồm Expo/React Native, API Node.js/Express, MongoDB và chatbot chạy cục bộ bằng Ollama `qwen3.5:2b`. Repository có bộ seed giả lập; không kèm dữ liệu sức khỏe hoặc thông tin đăng nhập thật.
 
-## Get started
+## 1. Phần mềm cần có
 
-1. Install dependencies
+- Git.
+- Node.js `^22.13.0` hoặc `^24.3.0` và npm (theo trường `engines` của Expo 58.1.1; bản chuẩn bị này đã kiểm tra bằng Node 24.21.0).
+- MongoDB local hoặc MongoDB Atlas của riêng bạn.
+- Ollama cài trên chính máy chạy Backend.
+- Android Studio Emulator, LDPlayer hoặc thiết bị Android. Expo Go chỉ phù hợp khi các native module của SDK hiện tại được Expo Go hỗ trợ; nếu không, dùng development build.
 
-   ```bash
-   npm install
-   ```
+Kiểm tra nhanh trên PowerShell:
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```powershell
+Set-Location .\healthmate-ai
+.\scripts\check-environment.ps1
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+## 2. Clone repository
 
-### Other setup steps
+```powershell
+git clone <URL_REPOSITORY_CUA_BAN>
+Set-Location .\healthmate-ai
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## 3. Cài dependencies đúng lockfile
 
-## Learn more
+```powershell
+npm.cmd ci
+Set-Location .\backend
+npm.cmd ci
+Set-Location ..
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+Hoặc chạy `./scripts/setup.ps1`. Script chỉ gọi `npm ci`; không cài phần mềm hệ thống, không sửa `.env` và không chạy seed.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## 4. Cấu hình môi trường
 
-## Join the community
+Tạo hai tệp cấu hình riêng cho từng máy:
 
-Join our community of developers creating universal apps.
+```powershell
+Copy-Item .env.example .env
+Copy-Item backend\.env.example backend\.env
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Frontend cần `EXPO_PUBLIC_API_URL`. Backend cần tối thiểu `MONGODB_URI`, `PORT`, `JWT_SECRET`, `JWT_EXPIRES_IN`; HealthAI dùng `CHAT_AI_PROVIDER`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, timeout, giới hạn output và số tin nhắn ngữ cảnh.
+
+Tạo JWT secret riêng:
+
+```powershell
+$bytes = New-Object byte[] 48
+[Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+[Convert]::ToBase64String($bytes)
+```
+
+Dán kết quả vào `backend/.env` trên máy của bạn. Không commit `.env`; không dùng URI/secret của tác giả.
+
+## 5. MongoDB và dữ liệu demo
+
+Seed chỉ chạy khi `DEMO_DATABASE_NAME` kết thúc bằng `_demo`, `DEMO_DATABASE_CONFIRM` khớp chính xác, và mật khẩu được truyền lúc chạy. Ví dụ trong `backend/.env`:
+
+```dotenv
+MONGODB_URI=mongodb://127.0.0.1:27017
+DEMO_DATABASE_NAME=healthmate_demo
+DEMO_DATABASE_CONFIRM=healthmate_demo
+DEMO_USER_EMAIL=demo@healthmate.local
+```
+
+Seed không xóa dữ liệu và chỉ chèn bộ demo có ID cố định nếu chưa tồn tại. Chạy lại không tạo trùng; xung đột tài khoản làm script dừng. Dữ liệu “hôm nay” dùng `Asia/Ho_Chi_Minh`, sleep thuộc ngày thức dậy, meal có trạng thái completed và DailyStepLog là số bước tích lũy.
+
+Chạy seed mà không ghi mật khẩu vào tệp:
+
+```powershell
+Set-Location .\backend
+$secure = Read-Host 'Nhap mat khau demo (toi thieu 12 ky tu)' -AsSecureString
+$ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+try {
+  $env:DEMO_USER_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
+  npm.cmd run seed:demo
+} finally {
+  [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
+  Remove-Item Env:DEMO_USER_PASSWORD -ErrorAction SilentlyContinue
+}
+Set-Location ..
+```
+
+Đăng nhập bằng `DEMO_USER_EMAIL` và mật khẩu vừa nhập. Seed tạo User, HealthProfile, meal/items, WaterLog, ActivityRecord, DailyStepLog, SleepRecord và ChatConsent; nội dung hoàn toàn tổng hợp.
+
+Với Atlas, hãy tạo cluster/database và database user riêng, rồi thêm IP máy bạn vào Network Access. Không đưa URI có credentials lên Git.
+
+## 6. Ollama cục bộ
+
+```powershell
+ollama pull qwen3.5:2b
+ollama list
+```
+
+Ollama phải phục vụ tại `http://127.0.0.1:11434`. Trong `backend/.env`:
+
+```dotenv
+CHAT_AI_PROVIDER=ollama
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=qwen3.5:2b
+OLLAMA_TIMEOUT_MS=60000
+OLLAMA_MAX_OUTPUT_TOKENS=500
+CHAT_CONTEXT_MAX_MESSAGES=10
+```
+
+Ứng dụng cố ý chỉ chấp nhận Ollama loopback HTTP, không dùng Ollama Cloud hoặc API AI trả phí.
+
+## 7. Chạy Backend
+
+Mở PowerShell thứ nhất:
+
+```powershell
+Set-Location .\healthmate-ai\backend
+npm.cmd run dev
+```
+
+Backend lắng nghe `0.0.0.0:5000` theo cấu hình để emulator truy cập. Chạy bản build:
+
+```powershell
+npm.cmd run build
+npm.cmd start
+```
+
+## 8. Chạy Frontend trên Android
+
+Chọn `EXPO_PUBLIC_API_URL` theo môi trường:
+
+- Android Studio Emulator: `http://10.0.2.2:5000/api`.
+- LDPlayer: thử `http://10.0.2.2:5000/api`; nếu không được, dùng IPv4 LAN của máy chạy Backend, ví dụ `http://192.168.x.y:5000/api`.
+- Thiết bị thật: dùng IPv4 LAN; điện thoại và máy tính phải cùng mạng.
+
+Không dùng `localhost`/`127.0.0.1` trong Frontend Android vì đó là chính emulator/điện thoại. Cho phép Node/port 5000 qua Windows Firewall trên mạng Private nếu cần.
+
+Mở PowerShell thứ hai:
+
+```powershell
+Set-Location .\healthmate-ai
+npm.cmd start
+```
+
+Nhấn `a` hoặc chạy `npm.cmd run android`. Sau khi đổi `.env`, dừng Metro rồi khởi động lại. Nếu native module không có trong Expo Go, tạo development build theo tài liệu Expo SDK 58.
+
+## 9. Kiểm thử
+
+1. Đăng ký tài khoản mới, đăng xuất và đăng nhập lại.
+2. Hoàn thành HealthProfile/onboarding.
+3. Nutrition: thêm meal completed, món ăn và nước; kiểm tra tổng ngày.
+4. Activity: thêm hoạt động, cập nhật bước tích lũy.
+5. Sleep: nhập giờ ngủ/thức; kiểm tra bản ghi thuộc ngày thức dậy.
+6. Chat: xác nhận consent, tạo hội thoại và hỏi về dữ liệu demo.
+7. HealthAI: xác nhận Ollama/model và kiểm tra lịch sử chat.
+
+Kiểm tra tự động:
+
+```powershell
+# Root
+npm.cmd test
+npm.cmd run typecheck
+npm.cmd run lint
+npx expo-doctor
+
+# Backend
+Set-Location .\backend
+npm.cmd test
+npm.cmd run typecheck
+npm.cmd run build
+```
+
+Các test hiện có không ghi MongoDB thật. Không chạy seed vào database không phải demo.
+
+## 10. Xử lý sự cố
+
+- **Missing script: dev:** script nằm trong `backend/package.json`; vào thư mục `backend` rồi chạy.
+- **MongoDB connection failed:** kiểm tra URI, dịch vụ, DNS/TLS và quyền. Backend cố ý không in URI.
+- **Atlas từ chối kết nối:** thêm IP hiện tại vào Network Access và kiểm tra database user; không mở `0.0.0.0/0` lâu dài.
+- **JWT configuration is missing:** đặt cả `JWT_SECRET` và `JWT_EXPIRES_IN`, rồi restart Backend.
+- **LDPlayer không gọi API:** kiểm tra URL LAN/`10.0.2.2`, port 5000, firewall và Backend bind `0.0.0.0`.
+- **Ollama port 11434 in use:** giữ một tiến trình; dùng `Get-NetTCPConnection -LocalPort 11434` để kiểm tra.
+- **Ollama model not found:** chạy `ollama pull qwen3.5:2b` và giữ đúng tên trong `.env`.
+- **HTTP 503/504:** kiểm tra Ollama/model; với timeout có thể tăng giới hạn hợp lý hoặc giảm tải/output.
+- **Metro cache:** dừng Metro rồi chạy `npx expo start --clear`.
+- **Thiếu RAM:** đóng ứng dụng nặng, giảm RAM/CPU LDPlayer và giới hạn output; model vẫn là `qwen3.5:2b`.
+- **`.env` không được nhận:** kiểm tra vị trí (root cho Expo, `backend/` cho API), đúng tên biến và restart. Biến Expo phải có tiền tố `EXPO_PUBLIC_`.
+
+## Giới hạn
+
+- Statistics chưa thuộc phạm vi release.
+- HealthAI không thay thế tư vấn/chẩn đoán y khoa.
+- Ollama chạy trên máy Backend; emulator không gọi trực tiếp cổng 11434.
+- Repository không phân phối MongoDB, Ollama model blobs, APK hoặc credentials.
