@@ -44,7 +44,7 @@ Copy-Item .env.example .env
 Copy-Item backend\.env.example backend\.env
 ```
 
-Frontend cần `EXPO_PUBLIC_API_URL`. Backend cần tối thiểu `MONGODB_URI`, `PORT`, `JWT_SECRET`, `JWT_EXPIRES_IN`; HealthAI dùng `CHAT_AI_PROVIDER`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, timeout, giới hạn output và số tin nhắn ngữ cảnh.
+Frontend cần `EXPO_PUBLIC_API_URL`. Backend cần tối thiểu `MONGODB_URI`, `MONGODB_DATABASE_NAME=healthmate`, `PORT`, `JWT_SECRET`, `JWT_EXPIRES_IN`; HealthAI dùng `CHAT_AI_PROVIDER`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, timeout, giới hạn output và số tin nhắn ngữ cảnh.
 
 Tạo JWT secret riêng:
 
@@ -58,12 +58,12 @@ Dán kết quả vào `backend/.env` trên máy của bạn. Không commit `.env
 
 ## 5. MongoDB và dữ liệu demo
 
-Seed chỉ chạy khi `DEMO_DATABASE_NAME` kết thúc bằng `_demo`, `DEMO_DATABASE_CONFIRM` khớp chính xác, và mật khẩu được truyền lúc chạy. Ví dụ trong `backend/.env`:
+Backend và seed cùng dùng `MONGODB_DATABASE_NAME`; nếu không đặt, giá trị mặc định là `healthmate`. Seed chỉ chạy khi `MONGODB_DATABASE_NAME` và `DEMO_DATABASE_CONFIRM` đều chính xác là `healthmate`, đồng thời mật khẩu được truyền lúc chạy. Ví dụ trong `backend/.env`:
 
 ```dotenv
 MONGODB_URI=mongodb://127.0.0.1:27017
-DEMO_DATABASE_NAME=healthmate_demo
-DEMO_DATABASE_CONFIRM=healthmate_demo
+MONGODB_DATABASE_NAME=healthmate
+DEMO_DATABASE_CONFIRM=healthmate
 DEMO_USER_EMAIL=demo@healthmate.local
 ```
 
@@ -87,7 +87,7 @@ Set-Location ..
 
 Đăng nhập bằng `DEMO_USER_EMAIL` và mật khẩu vừa nhập. Seed tạo User, HealthProfile, meal/items, WaterLog, ActivityRecord, DailyStepLog, SleepRecord và ChatConsent; nội dung hoàn toàn tổng hợp.
 
-Với Atlas, hãy tạo cluster/database và database user riêng, rồi thêm IP máy bạn vào Network Access. Không đưa URI có credentials lên Git.
+Với Atlas, hãy dùng database `healthmate` và database user, rồi thêm IP máy bạn vào Network Access. Nếu nhiều người cùng dùng một Atlas, chia sẻ riêng cùng connection string và giữ `MONGODB_DATABASE_NAME=healthmate`; tuyệt đối không đưa URI có credentials lên Git. Mỗi người đăng ký một tài khoản HealthMate AI riêng để dữ liệu được tách theo tài khoản.
 
 ## 6. Ollama cục bộ
 

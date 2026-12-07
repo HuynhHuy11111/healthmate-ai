@@ -3,6 +3,7 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import mongoose, { Types, type Model } from "mongoose";
 
+import { DEFAULT_DATABASE_NAME, getDatabaseName } from "../src/config/database.js";
 import ActivityRecordModel from "../src/models/ActivityRecord.js";
 import ChatConsentModel from "../src/models/ChatConsent.js";
 import DailyStepLogModel from "../src/models/DailyStepLog.js";
@@ -41,13 +42,13 @@ const insertOnly = async (model: Model<unknown>, id: string, document: Record<st
 
 async function seed(): Promise<void> {
   const uri = required("MONGODB_URI");
-  const databaseName = required("DEMO_DATABASE_NAME");
+  const databaseName = getDatabaseName();
   const confirmation = required("DEMO_DATABASE_CONFIRM");
   const password = required("DEMO_USER_PASSWORD");
   const email = (process.env.DEMO_USER_EMAIL?.trim() || "demo@healthmate.local").toLowerCase();
 
-  if (!/^[a-z0-9_-]+_demo$/i.test(databaseName) || confirmation !== databaseName) {
-    throw new Error("Refusing to seed: demo database name/confirmation is invalid");
+  if (databaseName !== DEFAULT_DATABASE_NAME || confirmation !== databaseName) {
+    throw new Error(`Refusing to seed: MONGODB_DATABASE_NAME and DEMO_DATABASE_CONFIRM must both equal ${DEFAULT_DATABASE_NAME}`);
   }
   if (password.length < 12) throw new Error("DEMO_USER_PASSWORD must contain at least 12 characters");
 
